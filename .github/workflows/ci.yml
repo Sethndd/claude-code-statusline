@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install jq (macOS)
+        if: runner.os == 'macOS'
+        run: command -v jq || brew install jq
+
+      - name: Install jq (Windows)
+        if: runner.os == 'Windows'
+        run: command -v jq || choco install jq -y --no-progress
+
+      - name: Show tool versions
+        run: |
+          bash --version | head -1
+          jq --version
+          git --version
+
+      - name: ShellCheck (Linux only)
+        if: runner.os == 'Linux'
+        run: shellcheck -x statusline.sh tests/run.sh tests/install.sh
+
+      - name: Render tests
+        run: bash tests/run.sh
+
+      - name: Install-block tests
+        run: bash tests/install.sh
