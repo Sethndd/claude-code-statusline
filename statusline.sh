@@ -119,7 +119,9 @@ add_part() {
 # --- Repository (branch) --------------------------------------------------
 branch=""
 if [ -n "$cwd" ] && [ -d "$cwd" ]; then
-  branch=$(git -C "$cwd" --no-optional-locks rev-parse --abbrev-ref HEAD 2>/dev/null)
+  # On a branch with no commits yet, rev-parse prints "HEAD" and fails; symbolic-ref still knows the name.
+  branch=$(git -C "$cwd" --no-optional-locks rev-parse --abbrev-ref HEAD 2>/dev/null) ||
+    branch=$(git -C "$cwd" --no-optional-locks symbolic-ref --short HEAD 2>/dev/null)
 fi
 if [ -z "$repo_name" ] && [ -n "$branch" ]; then
   trimmed=${cwd%/}

@@ -54,14 +54,22 @@ mkdir -p "$REPO"
   git commit -q -m init
   printf 'a\nb2\nb3\nc\nd\n' > f.txt   # b removed; b2, b3, d added
 ) >/dev/null 2>&1
+# Repo with an unborn branch (no commits yet): the branch name must still show.
+EMPTYREPO="$WORK/empty-repo"
+mkdir -p "$EMPTYREPO"
+(
+  cd "$EMPTYREPO" || exit 1
+  git init -q .
+  git symbolic-ref HEAD refs/heads/main
+) >/dev/null 2>&1
 # Windows-style form of the same path: every "/" becomes "\" (e.g. \tmp\x\demo-repo).
 # The script must turn it back into a usable path.
 WINREPO=${REPO//\//\\}
 
 # run_fixture <fixture-name> -> raw output of the script on that fixture
 run_fixture() {
-  jq -c --arg r "$REPO" --arg w "$WINREPO" '
-    (.workspace.current_dir? // empty) |= (if . == "__REPO__" then $r elif . == "__WINPATH__" then $w else . end)
+  jq -c --arg r "$REPO" --arg w "$WINREPO" --arg e "$EMPTYREPO" '
+    (.workspace.current_dir? // empty) |= (if . == "__REPO__" then $r elif . == "__WINPATH__" then $w elif . == "__EMPTYREPO__" then $e else . end)
   ' "$FIX/$1.json" 2>/dev/null | bash "$SCRIPT" 2>"$WORK/stderr"
 }
 plain() { run_fixture "$1" | strip_ansi; }
@@ -90,6 +98,8 @@ case_plain "repo name derived from cwd" no_repo_name \
   "📁 demo-repo (main) | 🔧 +3 -1 | 📦 43% | 🔥 █████████████░░░░░░░ 63% | ⏰ ~2h 13m (12:26 AM) | 🧩 Opus 5 ✨ High"
 case_plain "Windows backslash path" windows_path \
   "📁 demo-repo (main) | 🔧 +3 -1 | 📦 43% | 🔥 █████████████░░░░░░░ 63% | ⏰ ~2h 13m (12:26 AM) | 🧩 Opus 5 ✨ High"
+case_plain "repo without commits" no_commits \
+  "📁 empty-repo (main) | 🔧 +0 -0 | 🧩 Opus 5"
 case_plain "missing model" missing_model \
   "📁 demo-repo (main) | 🔧 +3 -1 | 📦 43% | 🔥 █████████████░░░░░░░ 63% | ⏰ ~2h 13m (12:26 AM)"
 case_plain "no effort" no_effort \
