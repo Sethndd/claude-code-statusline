@@ -2,11 +2,15 @@
 
 A single-file, colorful [Claude Code](https://code.claude.com) status line (bash + jq) that shows repo and branch, diff stats, context usage, a 5-hour/7-day rate-limit gauge with its reset time, and the model with its effort level, on Linux, macOS and Windows (Git Bash).
 
-```text
-📁 my-project (main) | 🔧 +12 -3 | 📦 43% | 🔥 █████████████░░░░░░░ 63% | ⏰ ~2h 13m (04:26 PM) | 🧩 Opus 5 ✨ High
-```
+## Screenshots
 
-(The real output is colored; the example has the ANSI escapes stripped.)
+<!-- TODO: add docs/screenshots/{linux,macos,windows}.png and uncomment the table.
+| Linux | macOS | Windows (Git Bash) |
+| --- | --- | --- |
+| ![Status line on Linux](docs/screenshots/linux.png) | ![Status line on macOS](docs/screenshots/macos.png) | ![Status line on Windows](docs/screenshots/windows.png) |
+-->
+
+The output is colored; see [What it shows](#what-it-shows) for what each segment means and how its look changes.
 
 ## Install with Claude Code
 
@@ -20,16 +24,56 @@ Claude Code will fetch the repo, check for `jq` (and ask before installing it), 
 
 ## What it shows
 
-| Segment | Meaning |
-| --- | --- |
-| `📁 name (branch)` | Repository name (from `workspace.repo.name`, else the folder name inside a git repo) and current branch |
-| `🔧 +A -R` | Lines added/removed in the working tree vs `HEAD` (git repos only) |
-| `📦 N%` | Context window used, colored green → yellow → orange → red |
-| `💤⚡️🔥🚀🚨 ████░░░ N%` | Rate-limit usage as a 20-block gradient gauge. Uses the 5-hour window, or the 7-day window if the 5-hour one is absent. Emoji: ≤20 💤, ≤50 ⚡️, ≤75 🔥, ≤90 🚀, >90 🚨 |
-| `⏰ ~2h 13m (04:26 PM)` | Time until that window resets (`~Nd`, `~Nh Nm`, `~Nm`) and the local clock time |
-| `🧩 Model ✨ Effort` | Model display name (without the `Claude ` prefix) and reasoning effort level |
+```text
+📁 my-project (main) | 🔧 +12 -3 | 📦 43% | 🔥 █████████████░░░░░░░ 63% | ⏰ ~2h 13m (04:26 PM) | 🧩 Opus 5 ✨ High
+```
 
 A segment is simply left out when its data is missing (no git repo, no `rate_limits`, no effort, ...).
+
+### `📁 name (branch)`: repository
+
+- **Name:** `workspace.repo.name` from Claude Code, else the folder name when the directory is inside a git repo. No repo and no name: the segment is hidden.
+- **Branch:** the current branch. A repo with no commits yet still shows its branch. A detached HEAD shows `(HEAD)`.
+
+### `🔧 +A -R`: code activity
+
+Lines added (green) and removed (red) in the working tree compared with `HEAD` (`git diff --shortstat HEAD`): staged and unstaged changes to tracked files. `+0 -0` means the tree is clean.
+**Untracked files are not counted** until you `git add` them. Shown only inside a git repo.
+
+### `📦 N%`: context window
+
+How much of the context window is used, as a number and a color. The color is a continuous gradient, not steps:
+
+| Usage | Color |
+| --- | --- |
+| 0% | green |
+| ~33% | yellow |
+| ~67% | orange |
+| 100% | red |
+
+### `💤⚡️🔥🚀🚨 ████░░░ N%`: rate-limit gauge
+
+Usage of your subscription limit: the 5-hour window, or the 7-day window if the 5-hour one is absent. It has three parts, and each one changes differently:
+
+- **Emoji** (steps, by usage): up to 20% 💤 · over 20% ⚡️ · over 50% 🔥 · over 75% 🚀 · over 90% 🚨.
+- **Bar:** 20 blocks, 5% each (`filled = round(usage / 5)`), so 63% fills 13. The color of a filled block depends on its position, not on the usage: green on the left, yellow in the middle, red on the right. A fuller bar therefore reaches into the red. Empty blocks are dark gray.
+- **Number:** colored by the actual value, with the same green → yellow → red gradient as the bar.
+
+### `⏰ ~2h 13m (04:26 PM)`: time to reset
+
+Time until the window used by the gauge resets, then the local clock time (`%I:%M %p`, your system timezone). The format depends on how far away it is:
+
+| Time left | Shown as |
+| --- | --- |
+| 1 day or more | `~Nd` (whole days, rounded down); expect this with the 7-day window |
+| 1 hour or more | `~Nh Nm`, or `~Nh` when the minutes are 0 |
+| Under 1 hour | `~Nm` (never less than `~1m`, also once the reset time has passed) |
+
+Hidden when the gauge is.
+
+### `🧩 Model ✨ Effort`: model
+
+The model display name without the `Claude ` prefix, and the reasoning effort level capitalized after the ✨. The effort is left out when Claude Code does not send it.
 
 ## Requirements
 
@@ -75,7 +119,11 @@ echo '{"model":{"display_name":"Opus"},"context_window":{"used_percentage":25}}'
 ## Customization
 
 - **Colors** live at the top of `statusline.sh` (`C_AMBER`, `C_CYAN`, ... as `R;G;B` triples). The gradients are in the `AWK_LIB` block.
-- **`NO_COLOR`**: if the `NO_COLOR` environment variable is set to a non-empty value, the output has no ANSI escapes.
+- **`NO_COLOR`**: if the `NO_COLOR` environment variable is set to a non-empty value, the output has no ANSI escapes. It looks like this (the empty-block character `░` can render taller than `█` in some fonts, GitHub's included):
+
+  ```text
+  📁 my-project (main) | 🔧 +12 -3 | 📦 43% | 🔥 █████████████░░░░░░░ 63% | ⏰ ~2h 13m (04:26 PM) | 🧩 Opus 5 ✨ High
+  ```
 - The script is plain bash; change segments, order or emoji directly.
 
 ## Troubleshooting
@@ -103,8 +151,9 @@ bash tests/install.sh  # runs INSTALL.md's install block against a throwaway HOM
 | bash 3.2 (the macOS `/bin/bash` version) | Verified in a Linux container | `bash:3.2` image (musl, BusyBox awk/sed/date); not macOS itself |
 | BSD `date -r` fallback | Emulated | PATH shim whose `date -d` fails and `date -r` works; not a real macOS run |
 | ShellCheck | Verified | `koalaman/shellcheck` container, no findings |
-| macOS (BSD userland) | Via CI (pending first run) | `.github/workflows/ci.yml`; has not run yet because the repository is not published |
-| Windows (Git Bash) | Via CI (pending first run) | Same CI matrix; backslash-path handling is covered by a Linux test that feeds `\tmp\...`-style paths |
+| Linux (Ubuntu) | Verified in CI | GitHub Actions `ubuntu-latest`: render tests, install tests and ShellCheck |
+| macOS (BSD userland) | Verified in CI | GitHub Actions `macos-latest`: render and install tests |
+| Windows (Git Bash) | Verified in CI | GitHub Actions `windows-latest`: render and install tests; backslash-path handling is also covered by a Linux test that feeds `\tmp\...`-style paths |
 
 ## License
 
